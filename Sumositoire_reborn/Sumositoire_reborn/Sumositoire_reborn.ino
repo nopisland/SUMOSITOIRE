@@ -52,6 +52,12 @@ const byte button = 3;
 
 byte arret = 0;
 
+// timing for header detection 
+
+const unsigned long HEADER_ON_MIN  = 8000;
+const unsigned long HEADER_ON_MAX  = 10000;
+const unsigned long HEADER_OFF_MIN = 4000;
+const unsigned long HEADER_OFF_MAX = 5000;
 
 void setup() {
   Serial.begin(115200);
@@ -443,9 +449,56 @@ delay(2000);
 mouvement(TOUT_DROIT); 
 delay(1000); 
 mouvement(MARCHE_ARRIERE);
-
-
 }
+
+bool header_detection(void){
+
+ 
+             if (digitalRead(remote) == LOW) {
+
+    unsigned long debutON = micros();
+
+    // Mesurer la duree du signal ON
+    while (digitalRead(remote) == LOW) {
+      if (micros() - debutON > HEADER_ON_MAX) {
+        return 0;
+      }
+    }
+
+    unsigned long dureeON = micros() - debutON;
+
+    // Verifier la duree du ON (environ 9 ms)
+    if (dureeON >= HEADER_ON_MIN &&
+        dureeON <= HEADER_ON_MAX) {
+
+      unsigned long debutOFF = micros();
+
+      // Mesurer la duree du OFF
+      while (digitalRead(remote) == HIGH) {
+        if (micros() - debutOFF > HEADER_OFF_MAX) {
+          return 0;
+        }
+      }
+
+      unsigned long dureeOFF = micros() - debutOFF;
+
+      // Verifier la duree du OFF (environ 4,5 ms)
+      if (dureeOFF >= HEADER_OFF_MIN &&
+          dureeOFF <= HEADER_OFF_MAX) {
+
+        Serial.println("Debut d'une trame NEC detecte !");
+        
+        // La conception s'arrete ici
+        return 1;
+      }
+        }
+             }
+  
+return 0;  
+}
+
+
+
 void loop() {
   //Ligne Loop
  //
@@ -456,7 +509,7 @@ void loop() {
  //debug_mouvement();
   mouvement(STOP);
   arret = 0 ;
-  while (pulseIn(remote,LOW)<5000){ //attente de recevoir une trame
+  while (header_detection()==0){ //attente de recevoir une trame
     //if(digitalRead(button) ==  LOW)break; // attente de l'appui sur le bouton
   }
   while (digitalRead(button) == LOW);  // attente du relachement du bouton
